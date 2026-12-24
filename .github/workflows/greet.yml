@@ -1,12 +1,3 @@
-name: Greet
-on:
-  workflow_dispatch:
-    inputs:
-      name: { description: Your name, required: true }
-permissions:
-  contents: read
-jobs:
-  greet:
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "Hello ${{ inputs.name }}"
+      - env:
+          NAME: ${{ inputs.name }}
+        run: echo "Hello $NAME"

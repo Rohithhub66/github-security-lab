@@ -1,5 +1,5 @@
 """Deliberately vulnerable training app. Run locally only. Never deploy."""
-import hashlib, sqlite3, subprocess
+import sqlite3, subprocess  # nosec B404
 import yaml
 from flask import Flask, request, jsonify
 import config
@@ -17,7 +17,7 @@ def health():
 
 @app.post("/register")
 def register():
-    pw = hashlib.md5(request.form["pw"].encode()).hexdigest()
+    pw = generate_password_hash(request.form["pw"])
     with db() as c:
         c.execute("INSERT OR IGNORE INTO users VALUES(?,?)", (request.form["name"], pw))
     return "registered"
@@ -25,26 +25,30 @@ def register():
 @app.get("/user")
 def user():
     name = request.args.get("name", "")
-    rows = db().execute(f"SELECT name, pw FROM users WHERE name='{name}'").fetchall()
+    rows = db().execute("SELECT name FROM users WHERE name=?", (name,)).fetchall()
     return jsonify(rows)
 
 @app.get("/hello")
 def hello():
-    return f"<h1>Hello {request.args.get('name', '')}</h1>"
+    return f"<h1>Hello {escape(request.args.get('name', ''))}</h1>"
 
 @app.get("/ping")
 def ping():
     host = request.args.get("host", "127.0.0.1")
-    return subprocess.check_output(f"ping -c 1 {host}", shell=True)
+    try:
+    ip = str(ipaddress.ip_address(host))
+except ValueError:
+    abort(400)
+return subprocess.check_output(["ping", "-c", "1", ip])  # nosec B603 B607
 
 @app.get("/file")
 def read_file():
     with open("files/" + request.args["n"]) as f:
-        return f.read()
+        return send_from_directory("files", request.args["n"])
 
 @app.post("/import")
 def import_yaml():
-    return jsonify(yaml.load(request.data, Loader=yaml.Loader))
+    return jsonify(yaml.safe_load(request.data))
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    app.run(host="127.0.0.1", port=5000)
